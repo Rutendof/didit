@@ -2,7 +2,8 @@
 
     python benchmarks/run_benchmark.py --n 100
 
-Writes benchmarks/results.json and benchmarks/RESULTS.md. Nothing here is tuned per scenario; the
+Writes benchmarks/results.json and benchmarks/RESULTS.md. Nothing here is tuned per scenario
+the
 verdict thresholds are the ones in src/didit/verdict.py.
 """
 from __future__ import annotations
@@ -49,7 +50,8 @@ def summarise(raw: dict) -> dict:
             e = np.array([r[m] for r in rows]) - t
             entry[m] = {"bias": float(e.mean()), "rmse": float(np.sqrt((e ** 2).mean())),
                         "within_tol": float((np.abs(e) <= TOLERANCE).mean())}
-        lo = np.array([r["ci_lo"] for r in rows]); hi = np.array([r["ci_hi"] for r in rows])
+        lo = np.array([r["ci_lo"] for r in rows])
+        hi = np.array([r["ci_hi"] for r in rows])
         entry["did_ci_coverage"] = float(((lo <= t) & (t <= hi)).mean())
         if t[0] == 0:
             entry["did_false_positive"] = float(np.mean([r["did_p"] < 0.05 for r in rows]))

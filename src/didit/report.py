@@ -33,6 +33,13 @@ def _style(ax):
         ax.spines[s].set_color("#cfd3e0")
 
 
+def _period_ticks(ax, a: Analysis):
+    """Label the x axis with the real periods (years, dates...) instead of 0..T-1."""
+    idx = np.unique(np.linspace(0, len(a.periods) - 1, 6).round().astype(int))
+    ax.set_xticks(idx)
+    ax.set_xticklabels([str(a.periods[i])[:10] for i in idx])
+
+
 def _x(a: Analysis):
     return np.arange(len(a.periods)), a.t0 - 0.5
 
@@ -52,6 +59,7 @@ def fig_paths(a: Analysis) -> str:
     ax.text(cut, ax.get_ylim()[1], "  change", va="top", color=INK, fontsize=9)
     ax.set_title("The outcome before and after the change", loc="left", color=INK, fontsize=12, fontweight="bold")
     ax.legend(frameon=False, fontsize=8.5, loc="lower left")
+    _period_ticks(ax, a)
     _style(ax)
     return _png(fig)
 
@@ -68,6 +76,7 @@ def fig_gap(a: Analysis) -> str:
         ax.plot(x, b + m * x, color=MUTED, lw=1.4, ls="--", label="Pre-change trend, extended")
         ax.legend(frameon=False, fontsize=8.5)
     ax.set_title("Treated minus comparison: was the gap already moving?", loc="left", color=INK, fontsize=12, fontweight="bold")
+    _period_ticks(ax, a)
     _style(ax)
     return _png(fig)
 

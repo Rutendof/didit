@@ -27,7 +27,7 @@ def simulate_panel(
         raise ValueError(f"unknown scenario {scenario!r}; choose from {sorted(SCENARIOS)}")
     rng = np.random.default_rng(seed)
     if scenario == "few_controls":
-        n_units, n_treated = 4 + n_treated, n_treated
+        n_units = 4 + n_treated
     T = n_periods
     t = np.arange(T)
     treated = np.zeros(n_units, bool)
