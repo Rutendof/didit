@@ -41,31 +41,49 @@ Checks behind the verdict: enough data, parallel pre-trends, sensitivity to pre-
 (fake) change dates, stability when one comparison unit is dropped, synthetic-control fit, and
 agreement between methods.
 
-## A real example: California's Proposition 99
+## Two real examples
 
-In 1988 California passed a large tobacco tax and anti-smoking programme. Did cigarette sales fall
-*because of it*? Public data from the classic study (Abadie, Diamond & Hainmueller 2010): 39 US
-states, 1970-2000, only California treated.
+Both use public data from the synthetic-control literature (provenance in
+[examples/data/README.md](examples/data/README.md)). In both, a single region was treated, and a
+before/after or difference-in-differences comparison gives a misleading answer.
 
-```bash
-python examples/prop99.py        # also writes examples/prop99_report.html
-```
+### West German reunification (1990) - effect on GDP per person
 
-| Method | Estimated effect (packs per capita) |
+17 OECD countries, 1960-2003. `python examples/reunification.py`
+
+| Method | Estimated effect (USD per person per year) |
+|---|---|
+| Naive before/after | +16,236 |
+| Difference-in-differences | +604 (95% CI -6,149 to +7,357) |
+| Synthetic control | -1,459 (placebo p = 0.059); gap in 2003: -3,536 (-10.9%) |
+
+**Verdict: Use with caution.** The naive answer says reunification made West Germany far richer -
+it just reflects 30 years of growth. Difference-in-differences gets the *sign* wrong because West
+Germany was already pulling away from the other countries before 1990 (parallel-trends p < 0.001).
+Synthetic control, which does not need parallel trends, tracks West Germany closely before 1990
+(built mostly from Austria and the USA) and then West Germany falls below its synthetic twin. The
+tool says to rely on that method alone and treat the size as approximate.
+
+![Reunification report](docs/reunification-report.png)
+
+### California Proposition 99 (1989) - effect on cigarette sales
+
+39 US states, 1970-2000. `python examples/prop99.py`
+
+| Method | Estimated effect (packs per person) |
 |---|---|
 | Naive before/after | -55.9 |
 | Difference-in-differences | -27.3 (95% CI -62.4 to +7.7) |
 | Synthetic control | -11.1 (placebo p = 0.077); gap in 2000: -17.4 |
 
-**Verdict: Do not trust** a single number. The three methods disagree by a factor of five, and the
-reason is visible in the data: California's sales were *already* falling faster than other states
-before 1989 (the gap was +2.9 packs in 1970 and -23.7 in 1988), so comparing before with after, or
-treating other states as a stand-in, credits the law with a decline that had started without it.
-Synthetic control handles this best, and after 1989 California does fall clearly below its synthetic
-twin, but the effect is smaller than the simple methods suggest and does not reach p < 0.05 in this
-outcome-only version. (The original study also matches on predictors such as income and prices and
-reports a clear reduction, so exact figures differ.) The naive and difference-in-differences numbers
-were checked against an independent pandas calculation.
+**Verdict: Use with caution.** California's sales were *already* falling faster than other
+states' before 1989 (the gap went from +2.9 packs in 1970 to -23.7 in 1988), so the simple methods
+credit the law with a decline that had already started. Synthetic control handles that, and after
+1989 California does fall below its synthetic twin, but the effect is much smaller than the simple
+methods suggest and does not reach p < 0.05 in this outcome-only version. The original studies also
+match on predictors (income, prices, investment, ...), so exact figures differ from the papers; I
+have not tried to reproduce them. For both examples the naive and difference-in-differences numbers
+were checked against an independent pandas calculation, and are pinned in the tests.
 
 ![Proposition 99 report](docs/prop99-report.png)
 
@@ -80,16 +98,21 @@ scores each method. Full tables: [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 - **When treated units were already drifting** (`diverging_trend`), *every* method is wrong by about
   +9. The verdict flagged **100%** of these as *Do not trust*.
 - **When units react differently to a shared shock** (`latent_factor`), DiD is right 16% of the time
-  and synthetic control 57%; the verdict flagged 94% as *Do not trust*.
+  and synthetic control 57%; the verdict flagged 85% as *Do not trust* and 13% as *Use with caution*.
 - **Is the verdict worth listening to?** Headline estimates were within tolerance in **94%** of
-  analyses rated *Credible* versus **31%** of those rated *Do not trust*.
+  analyses rated *Credible* (200 analyses) and **92%** of those rated *Use with caution* (100),
+  versus **28%** of those rated *Do not trust* (200).
 
 ### Limitations (also measured)
 
-- *Use with caution* was right 92% of the time — about as often as *Credible* — so that middle
-  category is weak. It mostly means "thin data".
-- The synthetic-control placebo test false-alarms in 14% of no-effect panels (DiD: 4%) because a
-  treated *average* is compared with single-unit placebos. Treat its p-value as optimistic.
+- *Use with caution* was right about as often as *Credible* (92% vs 94%) in the simulations, so
+  the two labels are hard to tell apart by accuracy alone; the difference is mostly "thin data" or
+  "rely on one method".
+- Synthetic-control placebo p-values are built from random groups of comparison units the same size
+  as the treated group. In no-effect simulations this gave a 7% false-positive rate at the 5% level
+  (DiD: 4%) - close to nominal, with 100 panels per scenario that is within sampling noise.
+- The synthetic-control rescue (rely on it when only parallel trends fails) was judged on two real
+  datasets and the simulator, not on a large collection of real studies.
 - Benchmarks use my own simulator. They show the checks behave as designed, not that real data
   behaves like the simulator.
 - Nothing can detect a hidden event that hit the treated units on the very day of the change.
@@ -104,6 +127,6 @@ projected gradient) are implemented in `src/didit/stats.py` and tested against r
 See [docs/design.md](docs/design.md).
 
 ```bash
-pip install -e ".[dev]" && pytest      # 26 tests, ~7 min (they fit many models)
+pip install -e ".[dev]" && pytest      # 30 tests, ~3 min (they fit many models)
 python benchmarks/run_benchmark.py --n 100
 ```

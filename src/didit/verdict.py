@@ -17,6 +17,7 @@ class Check:
     name: str
     status: str   # "pass" | "warn" | "fail"
     message: str
+    weight: int = 1   # how many warnings this check counts as
 
 
 def run_checks(did, sc, *, n_pre: int, n_post: int, naive: float) -> list[Check]:
@@ -79,27 +80,50 @@ def run_checks(did, sc, *, n_pre: int, n_post: int, naive: float) -> list[Check]
         else:
             checks.append(Check("Stability", "pass", "No single comparison unit drives the result."))
 
-    # 6. synthetic control fit + agreement
+    # 6. synthetic control: is it a usable fallback, and do the methods agree?
+    sc_fit_ok = False
     if sc is not None:
-        if sc.pre_rmspe_rel > 0.6:
-            checks.append(Check("Synthetic-control fit", "warn", "No blend of the comparison units tracks the treated units well before the change, so the synthetic-control estimate is weak."))
+        if sc.fit_ratio is not None:
+            sc_fit_ok = sc.fit_ratio <= 2.0
+            if sc_fit_ok:
+                checks.append(Check("Synthetic-control fit", "pass",
+                                    "A blend of comparison units tracks the treated units before the change about as well as the comparison units track each other."))
+            else:
+                checks.append(Check("Synthetic-control fit", "warn",
+                                    f"Before the change the treated units are tracked {sc.fit_ratio:.1f}x worse than comparison units are tracked by their own blends, so the synthetic control is not a reliable stand-in."))
         else:
-            checks.append(Check("Synthetic-control fit", "pass", "A blend of comparison units tracks the treated units closely before the change."))
+            sc_fit_ok = sc.pre_rmspe_rel <= 0.6
+            checks.append(Check("Synthetic-control fit", "pass" if sc_fit_ok else "warn",
+                                "A blend of comparison units tracks the treated units closely before the change." if sc_fit_ok
+                                else "No blend of the comparison units tracks the treated units well before the change."))
         if did.se > 0:
             diff = abs(sc.estimate - did.estimate) / did.se
             if diff > 3.0:
                 checks.append(Check("Methods agree", "fail", f"Difference-in-differences says {did.estimate:.2f}, synthetic control says {sc.estimate:.2f}. Two sound methods disagree, so the answer depends on modelling choices."))
             elif diff > 1.5:
                 checks.append(Check("Methods agree", "warn", f"Difference-in-differences ({did.estimate:.2f}) and synthetic control ({sc.estimate:.2f}) differ noticeably."))
+            elif abs(did.estimate - sc.estimate) > 0.5 * max(abs(sc.estimate), 1e-9):
+                checks.append(Check("Methods agree", "pass", f"Difference-in-differences ({did.estimate:.2f}) and synthetic control ({sc.estimate:.2f}) are statistically consistent, but only because difference-in-differences is too imprecise here to confirm the size."))
             else:
                 checks.append(Check("Methods agree", "pass", "Difference-in-differences and synthetic control give similar answers."))
+
+    # Difference-in-differences needs parallel trends; synthetic control does not. If only DiD is
+    # compromised and synthetic control fits well AND is unusual against its placebos, rely on it -
+    # but never rate that better than "use with caution": it is a single method.
+    sc_rescues = (sc is not None and sc_fit_ok and sc.p_value is not None and sc.p_value <= 0.10)
+    for i, c in enumerate(checks):
+        if c.name == "Parallel trends" and c.status == "fail" and sc_rescues:
+            checks[i] = Check("Parallel trends", "warn",
+                              c.message.replace("A simple before/after comparison would blame the change for that drift.",
+                                                "Difference-in-differences is therefore not reliable here. The synthetic control fits well and stands out somewhat against its placebos (placebo p <= 0.10), so rely on it instead - but as a single method, and with the size treated as approximate."),
+                              weight=2)
 
     return checks
 
 
 def decide(checks: list[Check]) -> str:
     fails = sum(c.status == "fail" for c in checks)
-    warns = sum(c.status == "warn" for c in checks)
+    warns = sum(c.weight for c in checks if c.status == "warn")
     if fails:
         return UNTRUSTED
     if warns >= 2:

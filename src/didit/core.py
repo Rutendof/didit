@@ -38,7 +38,12 @@ class Analysis:
 
     @property
     def relative_effect(self) -> float:
-        return self.effect / self.pre_mean if self.pre_mean else float("nan")
+        """Effect as a share of what the outcome would otherwise have been after the change
+        (treated post-change average minus the effect) - not of the pre-change average, which is
+        misleading when the series trends."""
+        tr = [self.units.index(u) for u in self.treated_units]
+        counterfactual = float(self.Y[self.t0:][:, tr].mean()) - self.effect
+        return self.effect / counterfactual if counterfactual else float("nan")
 
     def summary(self) -> str:
         d = self.did

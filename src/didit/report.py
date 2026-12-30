@@ -93,10 +93,10 @@ def build_html(a: Analysis, title: str | None = None) -> str:
                     f"Taken at face value the methods say {a.effect:+.2f}, but the checks below show why that number should not be quoted.")
     elif a.verdict == CAUTION:
         headline = (f"The change probably moved <b>{html.escape(a.outcome)}</b> {sign} by about <b>{abs(a.effect):.2f}</b> "
-                    f"({abs(a.relative_effect):.1%} of its usual level), but treat the size as approximate.")
+                    f"({abs(a.relative_effect):.1%} of what it would otherwise have been), but treat the size as approximate.")
     else:
         headline = (f"The best estimate is that the change moved <b>{html.escape(a.outcome)}</b> {sign} by "
-                    f"<b>{abs(a.effect):.2f}</b> ({abs(a.relative_effect):.1%} of its usual level).")
+                    f"<b>{abs(a.effect):.2f}</b> ({abs(a.relative_effect):.1%} of what it would otherwise have been).")
     imgs = [fig_paths(a), fig_gap(a), fig_placebo(a)]
     rows = "".join(
         f'<li class="{c.status}"><span>{ {"pass": "OK", "warn": "WATCH", "fail": "PROBLEM"}[c.status] }</span>'

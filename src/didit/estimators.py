@@ -118,6 +118,7 @@ class SynthResult:
     placebo_ratios: list[float]
     placebo_effects: list[float]
     p_value: float | None         # rank-based placebo-in-space p value
+    fit_ratio: float | None = None  # treated pre-fit error / median pre-fit error of the placebo units
 
 
 def synth(Y: np.ndarray, tr: list[int], co: list[int], t0: int, placebo: bool = True) -> SynthResult:
@@ -133,13 +134,23 @@ def synth(Y: np.ndarray, tr: list[int], co: list[int], t0: int, placebo: bool = 
     est = float(gap[t0:].mean())
     level = float(Y[:t0][:, tr].mean())
 
-    ratios, effects = [], []
-    if placebo and len(co) >= 4:
-        for j in range(len(co)):
-            donors = [k for k in range(len(co)) if k != j]
-            yj = X[:, j]
+    # Placebo-in-space. The treated series is an average of len(tr) units, which is smoother than any
+    # single unit, so each placebo is built the same way: a random group of len(tr) comparison units
+    # (all of them one by one when there is a single treated unit), fitted from the remaining units.
+    ratios, effects, placebo_pre = [], [], []
+    if placebo and len(co) >= 4 + len(tr):
+        nt = len(tr)
+        rng = np.random.default_rng(12345)
+        if nt == 1:
+            groups = [[j] for j in range(len(co))]
+        else:
+            groups = [sorted(rng.choice(len(co), nt, replace=False).tolist()) for _ in range(max(40, len(co)))]
+        for g in groups:
+            donors = [k for k in range(len(co)) if k not in g]
+            yj = X[:, g].mean(1)
             wj = _fit_weights(yj[:t0], X[:t0][:, donors], iters=700)
             gj = yj - X[:, donors] @ wj
+            placebo_pre.append(_rmspe(gj[:t0]))
             ratios.append(_rmspe(gj[t0:]) / max(_rmspe(gj[:t0]), 1e-9 * (yj.std() or 1.0)))
             effects.append(float(gj[t0:].mean()))
     p = None
@@ -151,4 +162,5 @@ def synth(Y: np.ndarray, tr: list[int], co: list[int], t0: int, placebo: bool = 
         synthetic=X @ w + level, treated=Y[:, tr].mean(1), pre_rmspe=pre,
         pre_rmspe_rel=pre / (y1[:t0].std() or 1.0), ratio=ratio,
         placebo_ratios=ratios, placebo_effects=effects, p_value=p,
+        fit_ratio=(pre / max(float(np.median(placebo_pre)), 1e-12)) if placebo_pre else None,
     )

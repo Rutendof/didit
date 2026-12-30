@@ -16,13 +16,13 @@ True effect is +5 (0 in `noisy_unrelated`). 'Within tolerance' means the estimat
 
 | Scenario | Credible | Use with caution | Do not trust |
 |---|---|---|---|
-| parallel | 84% | 12% | 4% |
+| parallel | 84% | 14% | 2% |
 | diverging_trend | 0% | 0% | 100% |
-| latent_factor | 2% | 4% | 94% |
+| latent_factor | 2% | 13% | 85% |
 | few_controls | 30% | 60% | 10% |
-| noisy_unrelated | 84% | 12% | 4% |
+| noisy_unrelated | 84% | 13% | 3% |
 
-False positives when there is truly no effect (p < 0.05): DiD 4%, synthetic control 14%.
+False positives when there is truly no effect (p < 0.05): DiD 4%, synthetic control 7%.
 
 ## Is the verdict worth listening to?
 
@@ -31,5 +31,5 @@ Share of headline estimates that were actually within tolerance, grouped by the 
 | Verdict | Analyses | Headline estimate right |
 |---|---|---|
 | Credible | 200 | 94% |
-| Use with caution | 88 | 92% |
-| Do not trust | 212 | 31% |
+| Use with caution | 100 | 92% |
+| Do not trust | 200 | 28% |

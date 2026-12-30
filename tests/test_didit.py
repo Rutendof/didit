@@ -123,3 +123,10 @@ def test_cli_reports_errors_cleanly(tmp_path, capsys):
 def test_credible_label_exists_for_clean_run():
     verdicts = {run("parallel", seed=s)[0].verdict for s in range(8)}
     assert CREDIBLE in verdicts
+
+
+def test_console_output_is_safe_for_windows_codepage():
+    # The CLI prints summary(); a character outside cp1252 crashes it on Windows consoles.
+    for scenario in ("parallel", "diverging_trend"):
+        a, _ = run(scenario)
+        a.summary().encode("cp1252")
