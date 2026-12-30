@@ -1,4 +1,4 @@
-"""didit - did the change actually work? Causal effect estimates with honest verdicts."""
+"""didit: did the change actually work? Causal effect estimates with a verdict on whether to trust them."""
 from .core import Analysis, analyze
 from .simulate import SCENARIOS, simulate_panel
 
