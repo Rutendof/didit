@@ -41,6 +41,34 @@ Checks behind the verdict: enough data, parallel pre-trends, sensitivity to pre-
 (fake) change dates, stability when one comparison unit is dropped, synthetic-control fit, and
 agreement between methods.
 
+## A real example: California's Proposition 99
+
+In 1988 California passed a large tobacco tax and anti-smoking programme. Did cigarette sales fall
+*because of it*? Public data from the classic study (Abadie, Diamond & Hainmueller 2010): 39 US
+states, 1970-2000, only California treated.
+
+```bash
+python examples/prop99.py        # also writes examples/prop99_report.html
+```
+
+| Method | Estimated effect (packs per capita) |
+|---|---|
+| Naive before/after | -55.9 |
+| Difference-in-differences | -27.3 (95% CI -62.4 to +7.7) |
+| Synthetic control | -11.1 (placebo p = 0.077); gap in 2000: -17.4 |
+
+**Verdict: Do not trust** a single number. The three methods disagree by a factor of five, and the
+reason is visible in the data: California's sales were *already* falling faster than other states
+before 1989 (the gap was +2.9 packs in 1970 and -23.7 in 1988), so comparing before with after, or
+treating other states as a stand-in, credits the law with a decline that had started without it.
+Synthetic control handles this best, and after 1989 California does fall clearly below its synthetic
+twin, but the effect is smaller than the simple methods suggest and does not reach p < 0.05 in this
+outcome-only version. (The original study also matches on predictors such as income and prices and
+reports a clear reduction, so exact figures differ.) The naive and difference-in-differences numbers
+were checked against an independent pandas calculation.
+
+![Proposition 99 report](docs/prop99-report.png)
+
 ## How well does it work? (measured, not claimed)
 
 `benchmarks/run_benchmark.py` plants a known effect (+5) in 100 simulated panels per scenario and
@@ -76,6 +104,6 @@ projected gradient) are implemented in `src/didit/stats.py` and tested against r
 See [docs/design.md](docs/design.md).
 
 ```bash
-pip install -e ".[dev]" && pytest      # 23 tests, ~7 min (they fit many models)
+pip install -e ".[dev]" && pytest      # 26 tests, ~7 min (they fit many models)
 python benchmarks/run_benchmark.py --n 100
 ```
